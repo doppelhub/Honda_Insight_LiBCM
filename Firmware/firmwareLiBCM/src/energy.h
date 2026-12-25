@@ -13,8 +13,8 @@
 	uint16_t energy_getAssist_Wh(void);
 	uint16_t energy_getRegen_Wh (void);
 	
-	uint16_t energy_secondsToEmpty(void);
-	uint16_t energy_secondsToFull(void);
+	uint16_t energy_minutesToEmpty(void);
+	uint16_t energy_minutesToFull(void);
 
 	void energy_zeroWh(void);
 	void energy_storeTrip(void);

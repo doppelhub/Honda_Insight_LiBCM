@@ -71,7 +71,7 @@ bool isIntakeTempSensorMeasuringCabinTemp(void)
     }
 
     uint32_t timeSinceFansTurnedOff_ms = (millis() - lastTimeFanTurned_off_ms);
-    uint32_t timeSinceFansTunedOn_ms   = (millis() - lastTimeFanTurned_on_ms);
+    uint32_t timeSinceFansTurnedOn_ms  = (millis() - lastTimeFanTurned_on_ms);
 
     //is air inside duct at cabin air temp
     if ((timeSinceFansTurnedOff_ms < INTAKE_TEMP_VALID_AFTER_FANOFF_ms ) ||

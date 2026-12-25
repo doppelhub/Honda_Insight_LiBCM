@@ -183,12 +183,12 @@ bool lcd_printConsumption(void)
     if (adc_getLatestBatteryCurrent_amps() > +3) //assist
     {
         if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh();   unit = UNIT_aWh; }
-        else                            { consumption_new = energy_secondsToEmpty(); unit = UNIT_t2E; }
+        else                            { consumption_new = energy_minutesToEmpty(); unit = UNIT_t2E; }
     }
     else if (adc_getLatestBatteryCurrent_amps() < -3) //regen
     {
         if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getRegen_Wh();   unit = UNIT_rWh; }
-        else                            { consumption_new = energy_secondsToFull(); unit = UNIT_t2F; }
+        else                            { consumption_new = energy_minutesToFull(); unit = UNIT_t2F; }
     }
     else //idle
     {

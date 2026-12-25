@@ -94,7 +94,7 @@ void accumulate_uWh_to_Wh(void)
 
 /////////////////////////////////////////////////////////////////////////////////////////
 
-uint16_t energy_secondsToEmpty(void)
+uint16_t energy_minutesToEmpty(void)
 {
 	uint16_t reserve_mAh = (STACK_mAh_NOM>>3); //~0:13% SoC 
 
@@ -103,19 +103,19 @@ uint16_t energy_secondsToEmpty(void)
 	else //pack is discharging
 	{
 		uint16_t usable_mAh = SoC_getBatteryStateNow_mAh() - reserve_mAh;
-		uint32_t usable_mAseconds = (uint32_t)usable_mAh * 3600;
+		uint32_t usable_mAminutes = (uint32_t)usable_mAh * 60;
 
 		uint16_t packCurrentMagnitude_deciAmps = adc_getLatestBatteryCurrent_deciAmps();
 		uint32_t packCurrent_mA = (uint32_t)packCurrentMagnitude_deciAmps * 100;
 		
-		uint16_t timeLeft_seconds = usable_mAseconds / packCurrent_mA;
-		return timeLeft_seconds;
+		uint16_t timeLeft_minutes = usable_mAminutes / packCurrent_mA;
+		return timeLeft_minutes;
 	}
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 
-uint16_t energy_secondsToFull(void)
+uint16_t energy_minutesToFull(void)
 {
 	uint16_t reserve_mAh = STACK_mAh_NOM - (STACK_mAh_NOM>>3); //~87:100% SoC
 
@@ -124,13 +124,13 @@ uint16_t energy_secondsToFull(void)
 	else //pack is charging
 	{
 		uint16_t usable_mAh = reserve_mAh - SoC_getBatteryStateNow_mAh();
-		uint32_t usable_mAseconds = (uint32_t)usable_mAh * 3600;
+		uint32_t usable_mAminutes = (uint32_t)usable_mAh * 60;
 
 		uint16_t packCurrentMagnitude_deciAmps = -1 * adc_getLatestBatteryCurrent_deciAmps();
 		uint32_t packCurrent_mA = (uint32_t)packCurrentMagnitude_deciAmps * 100;
 
-		uint16_t timeLeft_seconds = usable_mAseconds / packCurrent_mA;
-		return timeLeft_seconds;
+		uint16_t timeLeft_minutes = usable_mAminutes / packCurrent_mA;
+		return timeLeft_minutes;
 	}
 }
 
