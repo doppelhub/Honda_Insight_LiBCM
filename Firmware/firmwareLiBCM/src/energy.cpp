@@ -94,6 +94,48 @@ void accumulate_uWh_to_Wh(void)
 
 /////////////////////////////////////////////////////////////////////////////////////////
 
+uint16_t energy_secondsToEmpty(void)
+{
+	uint16_t reserve_mAh = (STACK_mAh_NOM>>3); //~0:13% SoC 
+
+	if (SoC_getBatteryStateNow_mAh() < reserve_mAh)  { return 0; } //pack is empty
+	else if (adc_getLatestBatteryCurrent_amps() < 3) { return 0; } //idle or regen
+	else //pack is discharging
+	{
+		uint16_t usable_mAh = SoC_getBatteryStateNow_mAh() - reserve_mAh;
+		uint32_t usable_mAseconds = (uint32_t)usable_mAh * 3600;
+
+		uint16_t packCurrentMagnitude_deciAmps = adc_getLatestBatteryCurrent_deciAmps();
+		uint32_t packCurrent_mA = (uint32_t)packCurrentMagnitude_deciAmps * 100;
+		
+		uint16_t timeLeft_seconds = usable_mAseconds / packCurrent_mA;
+		return timeLeft_seconds;
+	}
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+
+uint16_t energy_secondsToFull(void)
+{
+	uint16_t reserve_mAh = STACK_mAh_NOM - (STACK_mAh_NOM>>3); //~87:100% SoC
+
+	if      (SoC_getBatteryStateNow_mAh() > reserve_mAh) { return 0; } //pack is full
+	else if (adc_getLatestBatteryCurrent_amps() > -3)    { return 0; } //idle or assist
+	else //pack is charging
+	{
+		uint16_t usable_mAh = reserve_mAh - SoC_getBatteryStateNow_mAh();
+		uint32_t usable_mAseconds = (uint32_t)usable_mAh * 3600;
+
+		uint16_t packCurrentMagnitude_deciAmps = -1 * adc_getLatestBatteryCurrent_deciAmps();
+		uint32_t packCurrent_mA = (uint32_t)packCurrentMagnitude_deciAmps * 100;
+
+		uint16_t timeLeft_seconds = usable_mAseconds / packCurrent_mA;
+		return timeLeft_seconds;
+	}
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+
 void energy_handler(void)
 {
 	if (key_getSampledState() == KEYSTATE_ON) { accumulate_uWh_to_Wh(); }

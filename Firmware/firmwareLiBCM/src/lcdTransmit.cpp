@@ -14,12 +14,12 @@
 lcd_I2C_jts lcd2(0x27);
 
 //These state variables are reset during key or grid charger state change
-uint8_t  cycleFrameNumber = CYCLEFRAME_A;
+uint8_t  cycleFrame = CYCLEFRAME_A;
 bool     areAllStaticValuesDisplayed  =  NO;
 
 //These display variables are reset during key or grid charger state change
 uint16_t timeValue_onScreen        = 0xFFFF;
-uint16_t wattHours_onScreen        = 0xFFFF;
+uint16_t consumption_onScreen      = 0xFFFF;
 uint8_t  packVoltageActual_onScreen   =   0;
 uint8_t  packVoltageSpoofed_onScreen  =   0;
 uint16_t maxEverCellVoltage_onScreen  =   0;
@@ -44,7 +44,7 @@ void lcdTransmit_end(void)   { Wire.end();       }
 
 //some screen elements cycle through multiple different values
 //this function determines which cycle frame to display
-//stores 'CYCLEFRAME_A', 'CYCLEFRAME_B', etc in cycleFrameNumber
+//stores 'CYCLEFRAME_A', 'CYCLEFRAME_B', etc in cycleFrame
 bool whichCycleFrameToDisplay(void)
 {
     static uint32_t lastTimeFrameChanged_ms = 0;
@@ -53,13 +53,13 @@ bool whichCycleFrameToDisplay(void)
 
     uint16_t frameDisplayPeriod_ms = 0;
     
-    if      (cycleFrameNumber == CYCLEFRAME_A)  { frameDisplayPeriod_ms = CYCLEFRAME_A_PERIOD_ms; }
-    else if (cycleFrameNumber == CYCLEFRAME_B)  { frameDisplayPeriod_ms = CYCLEFRAME_B_PERIOD_ms; }
+    if      (cycleFrame == CYCLEFRAME_A)  { frameDisplayPeriod_ms = CYCLEFRAME_A_PERIOD_ms; }
+    else if (cycleFrame == CYCLEFRAME_B)  { frameDisplayPeriod_ms = CYCLEFRAME_B_PERIOD_ms; }
 
     if(timeKeyOn_ms - lastTimeFrameChanged_ms >= frameDisplayPeriod_ms)
     {
         lastTimeFrameChanged_ms = timeKeyOn_ms;
-        if(++cycleFrameNumber > CYCLEFRAME_MAX_VALUE) { cycleFrameNumber = CYCLEFRAME_A; }
+        if(++cycleFrame > CYCLEFRAME_MAX_VALUE) { cycleFrame = CYCLEFRAME_A; }
     }
 
     return SCREEN_DIDNT_UPDATE;
@@ -113,11 +113,9 @@ bool lcd_printTime_unitless(void)
 {
     bool didscreenUpdateOccur = SCREEN_DIDNT_UPDATE;
 
-    lcd2.setCursor(0,3);
-
-    if (cycleFrameNumber == CYCLEFRAME_A)
+    if (cycleFrame == CYCLEFRAME_A) //"FWuuuu" //firmware expiration time in hours
     {
-        //"FWuuuu" //firmware expiration time in hours
+        lcd2.setCursor(0,3);
         lcd2.print(F("FW"));
 
         uint16_t firmwareExpirationTime_hours = REQUIRED_FIRMWARE_UPDATE_PERIOD_HOURS - eeprom_hoursSinceLastFirmwareUpdate_get();
@@ -134,9 +132,9 @@ bool lcd_printTime_unitless(void)
             didscreenUpdateOccur = SCREEN_UPDATED;
         }
     }
-    else if (cycleFrameNumber == CYCLEFRAME_B)
+    else if (cycleFrame == CYCLEFRAME_B) //"tuuuuu" //keyOn uptime in seconds
     {
-        //"tuuuuu" //keyOn uptime in seconds
+        lcd2.setCursor(0,3);
         lcd2.print(F("t"));
 
         uint16_t timeSeconds = time_sinceLatestKeyOn_seconds();
@@ -160,40 +158,64 @@ bool lcd_printTime_unitless(void)
 
 /////////////////////////////////////////////////////////////////////////////////////////
 
-//alternates between:
-    //"AxxxxWh" = Assist Wh since last keyON, and;
-    //"RxxxxWh" = Regen  Wh since last keyON
-bool lcd_printWattHours(void)
+//Alternates between:
+//during assist:
+    //"AxxxxWh" = Assist Wh since keyON, and;
+    //"txxxx E" = seconds until pack empty
+//during regen:
+    //"RxxxxWh" = Regen Wh since keyON, and;
+    //"txxxx F" = seconds until pack full
+//during idle:
+    //"AxxxxWh" = Assist Wh since keyON, and;
+    //"RxxxxWh" = Regen  Wh since keyON
+bool lcd_printConsumption(void)
 {
     bool didscreenUpdateOccur = SCREEN_DIDNT_UPDATE;
 
-    lcd2.setCursor(12,3);
+    const uint8_t UNIT_aWh = 1; //assist watt hours
+    const uint8_t UNIT_rWh = 2; //regen  watt hours
+    const uint8_t UNIT_t2F = 3; //seconds to full
+    const uint8_t UNIT_t2E = 4; //seconds to empty
 
-    uint16_t wattHours_new = 0;
+    uint8_t unit = 0;
+    uint16_t consumption_new = 0;
 
-    uint8_t cycleFrameHelper = cycleFrameNumber;
-
-    //always display assistWh during assist, and regenWh during regen
-    if      ( adc_getLatestBatteryCurrent_amps() > +5) { cycleFrameHelper = CYCLEFRAME_A; } //assist
-    else if ( adc_getLatestBatteryCurrent_amps() < -5) { cycleFrameHelper = CYCLEFRAME_B; } //regen
-
-    if      (cycleFrameHelper == CYCLEFRAME_A) { wattHours_new = energy_getAssist_Wh(); }
-    else if (cycleFrameHelper == CYCLEFRAME_B) { wattHours_new = energy_getRegen_Wh();  }
-
-    if (wattHours_new != wattHours_onScreen)
+    if (adc_getLatestBatteryCurrent_amps() > +3) //assist
     {
-                                                                   //(ZxxxxxWh:ZxxxxxWh)
-        if      (wattHours_new < 10   ) { lcd2.print(F("    ")); } //(    r0Wh:    r9Wh)
-        else if (wattHours_new < 100  ) { lcd2.print(F("   ") ); } //(   r10Wh:   r99Wh)
-        else if (wattHours_new < 1000 ) { lcd2.print(F("  ")  ); } //(  r100Wh:  r999Wh)
-        else if (wattHours_new < 10000) { lcd2.print( (' ')   ); } //( r1000Wh: r9999Wh)
-                                                                   //(r10000Wh:r99999Wh)
-        if      (cycleFrameHelper == CYCLEFRAME_A) { lcd2.print('a'); }
-        else if (cycleFrameHelper == CYCLEFRAME_B) { lcd2.print('r'); }
+        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh();   unit = UNIT_aWh; }
+        else                            { consumption_new = energy_secondsToEmpty(); unit = UNIT_t2E; }
+    }
+    else if (adc_getLatestBatteryCurrent_amps() < -3) //regen
+    {
+        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getRegen_Wh();   unit = UNIT_rWh; }
+        else                            { consumption_new = energy_secondsToFull(); unit = UNIT_t2F; }
+    }
+    else //idle
+    {
+        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh(); unit = UNIT_aWh; }
+        else                            { consumption_new = energy_getRegen_Wh();  unit = UNIT_rWh; }
+    }
 
-        lcd2.print(String(wattHours_new));
+    if (consumption_new != consumption_onScreen) //trivial case: missing "&& (unit_new != unit_onScreen)"
+    {
+        lcd2.setCursor(12,3);
+                                                                     //(nnnnnUUU:nnnnnUUU)
+        if      (consumption_new < 10   ) { lcd2.print(F("    ")); } //(    0aWh:    9aWh)
+        else if (consumption_new < 100  ) { lcd2.print(F("   ") ); } //(   10rWh:   99rWh)
+        else if (consumption_new < 1000 ) { lcd2.print(F("  ")  ); } //(  100t2F:  999t2F)
+        else if (consumption_new < 10000) { lcd2.print( (' ')   ); } //( 1000t2E: 9999t2E)
+        lcd2.print(String(consumption_new));                         //(10000aWh:99999aWh)
 
-        wattHours_onScreen = wattHours_new;
+        switch (unit)
+        {
+            case UNIT_aWh: lcd2.print(F("aWh")); break;
+            case UNIT_rWh: lcd2.print(F("rWh")); break;
+            case UNIT_t2F: lcd2.print(F("t2F")); break;
+            case UNIT_t2E: lcd2.print(F("t2E")); break;
+            default:       lcd2.print(F("xxx")); break;
+        }
+
+        consumption_onScreen = consumption_new;
         didscreenUpdateOccur = SCREEN_UPDATED;
     }
 
@@ -593,9 +615,9 @@ bool lcd_printHeaterStatus(void)
 
 void lcd_resetVariablesToDefault(void)
 {
-    cycleFrameNumber =    CYCLEFRAME_A;
+    cycleFrame          = CYCLEFRAME_A;
     timeValue_onScreen        = 0xFFFF;
-    wattHours_onScreen        = 0xFFFF;
+    consumption_onScreen      = 0xFFFF;
     packVoltageActual_onScreen   =   0;
     packVoltageSpoofed_onScreen  =   0;
     SoC_onScreen                 =   0;
@@ -726,7 +748,7 @@ bool lcd_updateValue(uint8_t stateToUpdate)
         case LCDVALUE_HEATER_STATUS  : didScreenUpdateOccur = lcd_printHeaterStatus();         break;
         case LCDVALUE_BALANCE_STATUS : didScreenUpdateOccur = lcd_cellBalanceStatus();         break;
         case LCDVALUE_FLASH_BACKLIGHT: didScreenUpdateOccur = lcd_flashBacklight();            break;
-        case LCDVALUE_WATT_HOURS     : didScreenUpdateOccur = lcd_printWattHours();            break;
+        case LCDVALUE_WATT_HOURS     : didScreenUpdateOccur = lcd_printConsumption();          break;
         default                      : didScreenUpdateOccur = SCREEN_UPDATED;                  break;
     }
 
