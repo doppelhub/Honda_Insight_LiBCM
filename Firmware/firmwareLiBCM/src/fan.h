@@ -37,9 +37,9 @@
     #define FAN_SPEED_HYSTERESIS_LOW_degC  2
     #define FAN_SPEED_HYSTERESIS_OFF_degC  0
 
-    #define FAN_TIME_ON_TO_SAMPLE_CABIN_AIR_ms         ( 5 *  1000) //When the key is off and the battery is hot or cold, how long to run fans to draw cabin air into plenum
-    #define FAN_TIME_ON_BEFORE_INTAKE_TEMP_VALID_ms    (10 *  1000) //period fan must run before intake temperature sensor accurately measures cabin air temperature
-    #define FAN_TIME_OFF_BEFORE_INTAKE_TEMP_INVALID_ms ( 2 * 60000) //period after fan stops where the intake temperature sensor value still reflects cabin air temperature
+    #define FAN_TIME_ON_TO_SAMPLE_CABIN_AIR_ms ( 5 *  1000) //When the key is off and the battery is hot or cold, how long to run fans to draw cabin air into plenum
+    #define INTAKE_TEMP_VALID_AFTER_FANON_ms   (10 *  1000) //period fan must run before intake temperature sensor accurately measures cabin air temperature
+    #define INTAKE_TEMP_VALID_AFTER_FANOFF_ms  ( 2 * 60000) //period after fan stops where the intake temperature sensor value still reflects cabin air temperature
 
     #define FAN_DELTA_T_HIGH_SPEED_degC        5 //this many additional degrees enables fan at high speed (instead of low speed)
     #define MIN_CABIN_AIR_DELTA_FOR_FANS_degC  5 //intake air must be at least this many degrees 'better' for fans to heat/cool pack

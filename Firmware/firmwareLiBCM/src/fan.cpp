@@ -48,31 +48,34 @@ void fan_requestSpeed(uint8_t requestor, char newFanSpeed)
 
 /////////////////////////////////////////////////////////////////////////////////////////
 
-//intake temp sensor only accurately measures cabin air temp when fans are on or have only recently turned off
+//intake temp sensor located in duct
+//intake temp accurately measures cabin air temp when fans are:
+//   running long enough to draw in cabin air, or;
+//   only recently turned off
 bool isIntakeTempSensorMeasuringCabinTemp(void)
 {
     bool isIntakeTempValid = NO;
 
     static uint32_t lastTimeFanTurned_off_ms = 0;
+    static uint32_t lastTimeFanTurned_on_ms = 0;
 
     //capture timestamp each time fan state changes
     static uint8_t fanSpeed_previous = FAN_OFF;
     if (fanSpeed_now != fanSpeed_previous)
     {
         //fan speed just changed
-        if (fanSpeed_now == FAN_OFF){ lastTimeFanTurned_off_ms = millis(); }
+        if      (fanSpeed_now      == FAN_OFF) { lastTimeFanTurned_off_ms = millis(); }
+        else if (fanSpeed_previous == FAN_OFF) { lastTimeFanTurned_on_ms  = millis(); }
 
         fanSpeed_previous = fanSpeed_now;
     }
 
     uint32_t timeSinceFansTurnedOff_ms = (millis() - lastTimeFanTurned_off_ms);
+    uint32_t timeSinceFansTunedOn_ms   = (millis() - lastTimeFanTurned_on_ms);
 
-    //determine if air plenum contains cabin temp air
-    if (fanSpeed_now != FAN_OFF) { isIntakeTempValid = YES; } //fan is on.  Intake temp sensor might not be at cabin temp yet, but probably good enough
-    else
-    {
-        if (timeSinceFansTurnedOff_ms < FAN_TIME_OFF_BEFORE_INTAKE_TEMP_INVALID_ms ) { isIntakeTempValid = YES; } //air inside intake plenum is still at cabin temp
-    }
+    //is air inside duct at cabin air temp
+    if ((timeSinceFansTurnedOff_ms < INTAKE_TEMP_VALID_AFTER_FANOFF_ms ) ||
+        (timeSinceFansTurnedOn_ms  > INTAKE_TEMP_VALID_AFTER_FANON_ms  )  ) { isIntakeTempValid = YES; }
 
     return isIntakeTempValid;
 }
@@ -157,7 +160,7 @@ uint8_t periodicallyRunFans(void)
 {
     uint8_t request = FAN_OFF;
 
-    static uint32_t lastTimeThisFunctionRequestedFan_ms = MILLIS_MAXIMUM_VALUE - SAMPLE_CABIN_AIR_INTERVAL_KEY_OFF_ms; //initial value causes this to run immediately on powerup
+    static uint32_t lastTimeThisFunctionRequestedFan_ms = MILLIS_MAXIMUM_VALUE - SAMPLE_CABIN_AIR_INTERVAL_KEY_OFF_ms; //initial value runs fan immediately on powerup
 
     if ((millis() - lastTimeThisFunctionRequestedFan_ms) < FAN_TIME_ON_TO_SAMPLE_CABIN_AIR_ms) { request = FAN_LOW; }
     if ((millis() - lastTimeThisFunctionRequestedFan_ms) > howOftenToSampleCabinAir()        ) { request = FAN_LOW; lastTimeThisFunctionRequestedFan_ms = millis(); }
@@ -195,8 +198,8 @@ void determineFastestFanSpeedRequest(void)
     const uint8_t fan_lo_bits = (fanSpeed_allRequestors & FAN_LO_MASK);
 
     if      (fan_hi_bits & fan_lo_bits) { fanSpeed_goal = FAN_HIGH; } //at least one subsystem is requesting high speed
-    else if (fan_hi_bits)               { fanSpeed_goal = FAN_MED;  } //at least one subsystem is requesting medium speed
-    else if (fan_lo_bits)               { fanSpeed_goal = FAN_LOW;  } //at least one subsystem is requesting low speed
+    else if (fan_hi_bits              ) { fanSpeed_goal = FAN_MED;  } //at least one subsystem is requesting medium speed
+    else if (              fan_lo_bits) { fanSpeed_goal = FAN_LOW;  } //at least one subsystem is requesting low speed
     else                                { fanSpeed_goal = FAN_OFF;  } //no subsystem is requesting fan
 }
 
