@@ -10,7 +10,7 @@
 
 	#define MIN_Wh_TO_STORE_TRIP 10
 
-	#define MIN_AMPS_TO_ESTIMATE_RANGE 2
+	#define MIN_DECIAMPS_TO_ESTIMATE_RANGE 29 //29=2.9 amps
 
 	uint16_t energy_getAssist_Wh(void);
 	uint16_t energy_getRegen_Wh (void);

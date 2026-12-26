@@ -19,7 +19,7 @@ bool     areAllStaticValuesDisplayed  =  NO;
 
 //These display variables are reset during key or grid charger state change
 uint16_t timeValue_onScreen        = 0xFFFF;
-uint16_t consumption_onScreen      = 0xFFFF;
+//uint16_t consumption_onScreen      = 0xFFFF; //always updates once per cycleFrame
 uint8_t  packVoltageActual_onScreen   =   0;
 uint8_t  packVoltageSpoofed_onScreen  =   0;
 uint16_t maxEverCellVoltage_onScreen  =   0;
@@ -178,44 +178,44 @@ bool lcd_printConsumption(void)
     const uint8_t UNIT_t2E = 4; //seconds to empty
 
     uint8_t unit = 0;
-    uint16_t consumption_new = 0;
+    uint16_t consumption = 0;
+    static uint8_t cycleFrame_previous = CYCLEFRAME_B;
 
-    if (adc_getLatestBatteryCurrent_amps() > +MIN_AMPS_TO_ESTIMATE_RANGE) //assist
+    if (cycleFrame != cycleFrame_previous) //value only updates once during each cycleFrame
     {
-        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh();   unit = UNIT_aWh; }
-        else                            { consumption_new = energy_minutesToEmpty(); unit = UNIT_t2E; }
-    }
-    else if (adc_getLatestBatteryCurrent_amps() < -MIN_AMPS_TO_ESTIMATE_RANGE) //regen
-    {
-        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getRegen_Wh();   unit = UNIT_rWh; }
-        else                            { consumption_new = energy_minutesToFull(); unit = UNIT_t2F; }
-    }
-    else //idle
-    {
-        if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh(); unit = UNIT_aWh; }
-        else                            { consumption_new = energy_getRegen_Wh();  unit = UNIT_rWh; }
-    }
+        if (adc_getLatestBatteryCurrent_deciAmps() > +MIN_DECIAMPS_TO_ESTIMATE_RANGE) //assist
+        {
+            if (cycleFrame == CYCLEFRAME_A) { consumption = energy_getAssist_Wh();   unit = UNIT_aWh; }
+            else                            { consumption = energy_minutesToEmpty(); unit = UNIT_t2E; }
+        }
+        else if (adc_getLatestBatteryCurrent_deciAmps() < -MIN_DECIAMPS_TO_ESTIMATE_RANGE) //regen
+        {
+            if (cycleFrame == CYCLEFRAME_A) { consumption = energy_getRegen_Wh();   unit = UNIT_rWh; }
+            else                            { consumption = energy_minutesToFull(); unit = UNIT_t2F; }
+        }
+        else //idle
+        {
+            if (cycleFrame == CYCLEFRAME_A) { consumption = energy_getAssist_Wh(); unit = UNIT_aWh; }
+            else                            { consumption = energy_getRegen_Wh();  unit = UNIT_rWh; }
+        }
 
-    if (consumption_new != consumption_onScreen) //trivial case: missing "&& (unit_new != unit_onScreen)"
-    {
         lcd2.setCursor(12,3);
                                                                      //(nnnnnUUU:nnnnnUUU)
-        if      (consumption_new < 10   ) { lcd2.print(F("    ")); } //(    0WhA:    9WhA)
-        else if (consumption_new < 100  ) { lcd2.print(F("   ") ); } //(   10WhR:   99WhR)
-        else if (consumption_new < 1000 ) { lcd2.print(F("  ")  ); } //(  100FUL:  999FUL)
-        else if (consumption_new < 10000) { lcd2.print( (' ')   ); } //( 1000EMP: 9999EMP)
-        lcd2.print(String(consumption_new));                         //(10000WhA:99999WhA)
+        if      (consumption < 10   ) { lcd2.print(F("    ")); } //(    0WhA:    9WhA)
+        else if (consumption < 100  ) { lcd2.print(F("   ") ); } //(   10WhR:   99WhR)
+        else if (consumption < 1000 ) { lcd2.print(F("  ")  ); } //(  100FUL:  999FUL)
+        else if (consumption < 10000) { lcd2.print( (' ')   ); } //( 1000EMP: 9999EMP)
+        lcd2.print(String(consumption));                         //(10000WhA:99999WhA)
 
         switch (unit)
         {
             case UNIT_aWh: lcd2.print(F("WhA")); break;
             case UNIT_rWh: lcd2.print(F("WhR")); break;
-            case UNIT_t2F: lcd2.print(F("FUL")); break;
-            case UNIT_t2E: lcd2.print(F("EMP")); break;
-            default:       lcd2.print(F("xxx")); break;
+            case UNIT_t2F: lcd2.print(F("t:F")); break;
+            case UNIT_t2E: lcd2.print(F("t:E")); break;
         }
 
-        consumption_onScreen = consumption_new;
+        cycleFrame_previous = cycleFrame;
         didscreenUpdateOccur = SCREEN_UPDATED;
     }
 
@@ -617,7 +617,7 @@ void lcd_resetVariablesToDefault(void)
 {
     cycleFrame          = CYCLEFRAME_A;
     timeValue_onScreen        = 0xFFFF;
-    consumption_onScreen      = 0xFFFF;
+    //consumption_onScreen      = 0xFFFF;
     packVoltageActual_onScreen   =   0;
     packVoltageSpoofed_onScreen  =   0;
     SoC_onScreen                 =   0;
