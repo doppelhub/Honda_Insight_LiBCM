@@ -180,12 +180,12 @@ bool lcd_printConsumption(void)
     uint8_t unit = 0;
     uint16_t consumption_new = 0;
 
-    if (adc_getLatestBatteryCurrent_amps() > +3) //assist
+    if (adc_getLatestBatteryCurrent_amps() > +MIN_AMPS_TO_ESTIMATE_RANGE) //assist
     {
         if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getAssist_Wh();   unit = UNIT_aWh; }
         else                            { consumption_new = energy_minutesToEmpty(); unit = UNIT_t2E; }
     }
-    else if (adc_getLatestBatteryCurrent_amps() < -3) //regen
+    else if (adc_getLatestBatteryCurrent_amps() < -MIN_AMPS_TO_ESTIMATE_RANGE) //regen
     {
         if (cycleFrame == CYCLEFRAME_A) { consumption_new = energy_getRegen_Wh();   unit = UNIT_rWh; }
         else                            { consumption_new = energy_minutesToFull(); unit = UNIT_t2F; }
@@ -200,18 +200,18 @@ bool lcd_printConsumption(void)
     {
         lcd2.setCursor(12,3);
                                                                      //(nnnnnUUU:nnnnnUUU)
-        if      (consumption_new < 10   ) { lcd2.print(F("    ")); } //(    0aWh:    9aWh)
-        else if (consumption_new < 100  ) { lcd2.print(F("   ") ); } //(   10rWh:   99rWh)
-        else if (consumption_new < 1000 ) { lcd2.print(F("  ")  ); } //(  100t2F:  999t2F)
-        else if (consumption_new < 10000) { lcd2.print( (' ')   ); } //( 1000t2E: 9999t2E)
-        lcd2.print(String(consumption_new));                         //(10000aWh:99999aWh)
+        if      (consumption_new < 10   ) { lcd2.print(F("    ")); } //(    0WhA:    9WhA)
+        else if (consumption_new < 100  ) { lcd2.print(F("   ") ); } //(   10WhR:   99WhR)
+        else if (consumption_new < 1000 ) { lcd2.print(F("  ")  ); } //(  100FUL:  999FUL)
+        else if (consumption_new < 10000) { lcd2.print( (' ')   ); } //( 1000EMP: 9999EMP)
+        lcd2.print(String(consumption_new));                         //(10000WhA:99999WhA)
 
         switch (unit)
         {
-            case UNIT_aWh: lcd2.print(F("aWh")); break;
-            case UNIT_rWh: lcd2.print(F("rWh")); break;
-            case UNIT_t2F: lcd2.print(F("t2F")); break;
-            case UNIT_t2E: lcd2.print(F("t2E")); break;
+            case UNIT_aWh: lcd2.print(F("WhA")); break;
+            case UNIT_rWh: lcd2.print(F("WhR")); break;
+            case UNIT_t2F: lcd2.print(F("FUL")); break;
+            case UNIT_t2E: lcd2.print(F("EMP")); break;
             default:       lcd2.print(F("xxx")); break;
         }
 
